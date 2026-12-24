@@ -1,0 +1,77 @@
+
+---
+events:
+  -
+    kind: "find-v1"
+    backtrace:
+      - "/vercel/sandbox/.venv/lib/python3.11/site-packages/cmake/data/share/cmake-4.5/Modules/CMakeDetermineSystem.cmake:12 (find_program)"
+      - "CMakeLists.txt:16 (project)"
+    mode: "program"
+    variable: "CMAKE_UNAME"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "uname"
+    candidate_directories:
+      - "/vercel/sandbox/.venv/bin/"
+      - "/vercel/sandbox/.local/share/pnpm/"
+      - "/vercel/sandbox/.bun/bin/"
+      - "/vercel/sandbox/.cargo/bin/"
+      - "/vercel/sandbox/go/bin/"
+      - "/opt/cargo/bin/"
+      - "/usr/local/go/bin/"
+      - "/opt/java/jdk/bin/"
+      - "/usr/local/sbin/"
+      - "/usr/local/bin/"
+      - "/usr/sbin/"
+      - "/usr/bin/"
+      - "/sbin/"
+      - "/bin/"
+      - "/usr/local/games/"
+      - "/usr/games/"
+    searched_directories:
+      - "/vercel/sandbox/.venv/bin/uname"
+      - "/vercel/sandbox/.local/share/pnpm/uname"
+      - "/vercel/sandbox/.bun/bin/uname"
+      - "/vercel/sandbox/.cargo/bin/uname"
+      - "/vercel/sandbox/go/bin/uname"
+      - "/opt/cargo/bin/uname"
+      - "/usr/local/go/bin/uname"
+      - "/opt/java/jdk/bin/uname"
+      - "/usr/local/sbin/uname"
+      - "/usr/local/bin/uname"
+      - "/usr/sbin/uname"
+    found: "/usr/bin/uname"
+    search_context:
+      ENV{PATH}:
+        - "/vercel/sandbox/.venv/bin"
+        - "/vercel/sandbox/.local/share/pnpm"
+        - "/vercel/sandbox/.bun/bin"
+        - "/vercel/sandbox/.cargo/bin"
+        - "/vercel/sandbox/go/bin"
+        - "/opt/cargo/bin"
+        - "/usr/local/go/bin"
+        - "/opt/java/jdk/bin"
+        - "/usr/local/sbin"
+        - "/usr/local/bin"
+        - "/usr/sbin"
+        - "/usr/bin"
+        - "/sbin"
+        - "/bin"
+        - "/usr/local/games"
+        - "/usr/games"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/vercel/sandbox/.venv/lib/python3.11/site-packages/cmake/data/share/cmake-4.5/Modules/CMakeDetermineSystem.cmake:220 (message)"
+      - "CMakeLists.txt:16 (project)"
+    message: |
+      The system is: Linux - 4.19.0-gvisor - x86_64
+...

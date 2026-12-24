@@ -1,0 +1,46 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "/vercel/sandbox/repo/build/_deps/jolt-subbuild/CMakeFiles/jolt-populate"
+		},
+		{
+			"file" : "/vercel/sandbox/repo/build/_deps/jolt-subbuild/CMakeFiles/jolt-populate.rule"
+		},
+		{
+			"file" : "/vercel/sandbox/repo/build/_deps/jolt-subbuild/CMakeFiles/jolt-populate-complete.rule"
+		},
+		{
+			"file" : "/vercel/sandbox/repo/build/_deps/jolt-subbuild/jolt-populate-prefix/src/jolt-populate-stamp/jolt-populate-build.rule"
+		},
+		{
+			"file" : "/vercel/sandbox/repo/build/_deps/jolt-subbuild/jolt-populate-prefix/src/jolt-populate-stamp/jolt-populate-configure.rule"
+		},
+		{
+			"file" : "/vercel/sandbox/repo/build/_deps/jolt-subbuild/jolt-populate-prefix/src/jolt-populate-stamp/jolt-populate-download.rule"
+		},
+		{
+			"file" : "/vercel/sandbox/repo/build/_deps/jolt-subbuild/jolt-populate-prefix/src/jolt-populate-stamp/jolt-populate-install.rule"
+		},
+		{
+			"file" : "/vercel/sandbox/repo/build/_deps/jolt-subbuild/jolt-populate-prefix/src/jolt-populate-stamp/jolt-populate-mkdir.rule"
+		},
+		{
+			"file" : "/vercel/sandbox/repo/build/_deps/jolt-subbuild/jolt-populate-prefix/src/jolt-populate-stamp/jolt-populate-patch.rule"
+		},
+		{
+			"file" : "/vercel/sandbox/repo/build/_deps/jolt-subbuild/jolt-populate-prefix/src/jolt-populate-stamp/jolt-populate-test.rule"
+		},
+		{
+			"file" : "/vercel/sandbox/repo/build/_deps/jolt-subbuild/jolt-populate-prefix/src/jolt-populate-stamp/jolt-populate-update.rule"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"jolt-populate"
+		],
+		"name" : "jolt-populate"
+	}
+}

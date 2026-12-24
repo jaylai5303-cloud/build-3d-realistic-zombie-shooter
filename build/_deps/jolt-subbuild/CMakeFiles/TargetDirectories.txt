@@ -1,0 +1,3 @@
+/vercel/sandbox/repo/build/_deps/jolt-subbuild/CMakeFiles/jolt-populate.dir
+/vercel/sandbox/repo/build/_deps/jolt-subbuild/CMakeFiles/edit_cache.dir
+/vercel/sandbox/repo/build/_deps/jolt-subbuild/CMakeFiles/rebuild_cache.dir

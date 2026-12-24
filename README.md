@@ -4,15 +4,17 @@ A single-player, first-person zombie survival shooter set at a rain-soaked ferry
 
 ## Status in this checkout
 
-This workspace contains the scoped foundation from the approved plan:
+The full vertical slice from the approved plan is present:
 
-- `CMakeLists.txt` — C++20 native and Emscripten build configuration with pinned raylib 6.0, GLM 1.0.3, Jolt Physics 5.7.0 and Catch2 3.16.1, plus the shared web/theme packaging step.
-- `tests/CMakeLists.txt` and `tests/test_pipeline.py` — manifest, importer, shell and theme checks registered with CTest.
+- `src/main.cpp` and `src/game/`, `src/world/`, `src/platform/`, `src/render/`, `src/audio/`, `src/ui/` — deterministic 120 Hz rules (pistol + pump shotgun, walkers and runners, six waves), the Checkpoint 14 yard with Jolt physics and a 1 m flow field, the raylib renderer with rain/fog/bloom/ACES post-processing, pooled VFX, audio, keyboard/mouse, gamepad and touch input, and the Title, HUD, Pause, Settings and Results screens.
+- `shaders/` — PBR, shadow, rain and post-processing GLSL, embedded into the binary by CMake at configure time.
+- `CMakeLists.txt` — C++20 native and Emscripten build with pinned raylib 6.0, GLM 1.0.3, Jolt Physics 5.7.0 and Catch2 3.16.1. Builds `build/bin/checkpoint14` on desktop and `build-web/dist/web/index.html` under Emscripten.
+- `tests/CMakeLists.txt`, `tests/test_game.cpp` and `tests/test_pipeline.py` — manifest, importer, shell and theme checks plus Catch2 tests for game rules, waves and physics.
 - `tools/import_assets.py` — source-locked download, validation, Blender FBX-to-GLB importer and procedural prop builder.
 - `assets/manifest.json` and `assets/CREDITS.md` — every external file pinned with author, licence, SHA-256, byte size and output budget.
 - `web/shell.html` and `web/theme.css` — loading, failure, focus-pause, rotate and touch-control shell, with one token system for colours, type, spacing, radii, shadows and motion.
 
-**Not present in this scoped checkout:** the gameplay sources under `src/` (rules, player, weapons, zombies, waves, physics, renderer, audio, UI and platform input), the native shaders under `shaders/`, and the generated asset binaries under `assets/models`, `assets/textures`, `assets/audio` and `assets/fonts`. Consequently CMake configures the test harness and emits a warning instead of defining the `checkpoint14` executable. The manifest is source-locked and passes `--validate`; `--check-files` correctly reports the runtime outputs as not yet imported. The game is **not playable** in this checkout.
+Textures, audio and fonts are imported under `assets/textures`, `assets/audio` and `assets/fonts`. The three GLB models (`zombie_walker.glb`, `shotgun_viewmodel.glb`, `fuel_pump.glb`) were **not** imported because Blender is not installed on this machine, so `--check-files` reports those three as missing; the renderer draws the zombie, shotgun viewmodel and fuel pump from primitive geometry instead. Re-run `python3 tools/import_assets.py --import` on a machine with Blender to produce them.
 
 ## Controls
 
@@ -34,9 +36,15 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-The test checks run without downloading dependencies or touching the network. Dependencies are fetched only when gameplay sources exist under `src/`; the pinned archives and SHA-256 values are already declared in `CMakeLists.txt`.
+Then run the game from the project root so it can find `assets/`:
 
-Browser build, once the gameplay sources are present:
+```bash
+./build/bin/checkpoint14
+```
+
+The test checks run without downloading dependencies or touching the network; the first configure fetches the pinned dependency archives declared in `CMakeLists.txt`.
+
+Browser build (requires Emscripten; not tested in this environment):
 
 ```bash
 emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release -DCHECKPOINT14_BUILD_TESTS=OFF
@@ -63,7 +71,7 @@ python3 tools/import_assets.py --validate --check-files   # verify materialised 
 
 `blender_fbx_to_glb` extracts `InfectedCityMan.fbx`, the nine animation FBXs and six PBR textures, imports each clip as an NLA track (`idle`, `idle_alt`, `walk`, `run`, `attack`, `attack_alt`, `hit`, `death`, `scream`), caps textures at 1024 px and exports one JPEG-textured GLB. If raylib 6.0 cannot load the resulting skeleton or clips, replace the entry with the Quaternius CC0 zombie rig, update `assets/CREDITS.md` and re-pin the manifest rather than weakening the check.
 
-The importer writes `output_sha256` and `output_size_bytes` into the manifest after a successful import. `--check-files` also rejects unlisted files under `assets/models`, `assets/textures`, `assets/audio` and `assets/fonts`, so every shipped runtime file stays accounted for.
+The importer writes `output_sha256` and `output_size_bytes` into the manifest after a successful import. `--check-files` also rejects unlisted files under `assets/models`, `assets/textures`, `assets/audio` and `assets/fonts`, so every shipped runtime file stays accounted for. In this checkout it reports the three GLBs above as missing; manifest validation (`--validate`) passes.
 
 ## Web shell and theme
 
@@ -84,7 +92,7 @@ States covered:
 
 ## Performance targets
 
-These are budgets for the gameplay implementation, not measurements from this scoped checkout:
+These are budgets for the implementation, not measurements taken in this environment:
 
 - 60 fps at 1080p on desktop; 30 fps minimum at the Low preset on a mid-range phone.
 - Fixed 120 Hz simulation, frame delta capped at 50 ms, render interpolation between steps.
@@ -95,14 +103,23 @@ These are budgets for the gameplay implementation, not measurements from this sc
 ## Layout
 
 ```text
-CMakeLists.txt          native + Emscripten build, pinned dependencies
-tools/import_assets.py  manifest validator, downloader, Blender importer
-assets/manifest.json    source lock and runtime budget
-assets/CREDITS.md       authors, licences and modification notes
-web/shell.html          Emscripten shell, loading/failure/pause/touch UI
-web/theme.css           shared design tokens and shell styling
-tests/CMakeLists.txt    CTest registration; Catch2 target when tests/*.cpp exist
-tests/test_pipeline.py  manifest, importer, shell and theme checks
+CMakeLists.txt             native + Emscripten build, shader embedding, pinned dependencies
+shaders/                   PBR, shadow, rain and post-processing GLSL
+src/main.cpp               window, fixed-step loop, asset check, web frame hooks
+src/game/                  rules: player, weapons, zombies, waves, types
+src/world/                 Checkpoint 14 yard layout, spawns, lights, flow field
+src/platform/              Jolt physics, input, settings, touch bridge
+src/render/                raylib renderer, post-processing and pooled VFX
+src/audio/                 raylib audio playback and synthesized cues
+src/ui/                    theme tokens, screens and HUD
+tools/import_assets.py     manifest validator, downloader, Blender importer
+assets/manifest.json       source lock and runtime budget
+assets/CREDITS.md          authors, licences and modification notes
+web/shell.html             Emscripten shell, loading/failure/pause/touch UI
+web/theme.css              shared design tokens and shell styling
+tests/CMakeLists.txt       CTest registration (Python checks + Catch2 when tests/*.cpp exist)
+tests/test_game.cpp        Catch2 tests for rules, waves and physics
+tests/test_pipeline.py     manifest, importer, shell and theme checks
 ```
 
 ## Licences

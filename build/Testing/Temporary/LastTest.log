@@ -1,0 +1,109 @@
+Start testing: Dec 24 12:12 UTC
+----------------------------------------------------------
+1/4 Testing: checkpoint14.python
+1/4 Test: checkpoint14.python
+Command: "/vercel/sandbox/.venv/bin/python3.11" "-m" "unittest" "discover" "-s" "/vercel/sandbox/repo/tests" "-p" "test_*.py" "-v"
+Directory: /vercel/sandbox/repo
+"checkpoint14.python" start time: Dec 24 12:12 UTC
+Output:
+----------------------------------------------------------
+test_budgets_stay_under_caps (test_pipeline.ManifestTests.test_budgets_stay_under_caps) ... ok
+test_cli_validate_json (test_pipeline.ManifestTests.test_cli_validate_json) ... ok
+test_credits_cover_every_author (test_pipeline.ManifestTests.test_credits_cover_every_author) ... ok
+test_every_pinned_source_has_real_integrity_fields (test_pipeline.ManifestTests.test_every_pinned_source_has_real_integrity_fields) ... ok
+test_manifest_is_valid (test_pipeline.ManifestTests.test_manifest_is_valid) ... ok
+test_validator_rejects_bad_hash (test_pipeline.ManifestTests.test_validator_rejects_bad_hash) ... ok
+test_validator_rejects_budget_overflow (test_pipeline.ManifestTests.test_validator_rejects_budget_overflow) ... ok
+test_validator_rejects_path_traversal (test_pipeline.ManifestTests.test_validator_rejects_path_traversal) ... ok
+test_accessible_controls_and_ids (test_pipeline.ShellTests.test_accessible_controls_and_ids) ... ok
+test_all_shell_requests_are_local (test_pipeline.ShellTests.test_all_shell_requests_are_local) ... ok
+test_engine_placeholder_appears_once (test_pipeline.ShellTests.test_engine_placeholder_appears_once) ... ok
+test_inline_script_parses (test_pipeline.ShellTests.test_inline_script_parses) ... ok
+test_required_failure_and_input_states_exist (test_pipeline.ShellTests.test_required_failure_and_input_states_exist) ... ok
+test_theme_accessibility_and_responsive_rules (test_pipeline.ShellTests.test_theme_accessibility_and_responsive_rules) ... ok
+test_theme_has_design_tokens_and_states (test_pipeline.ShellTests.test_theme_has_design_tokens_and_states) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.232s
+
+OK
+<end of output>
+Test time =   0.41 sec
+----------------------------------------------------------
+Test Passed.
+"checkpoint14.python" end time: Dec 24 12:12 UTC
+"checkpoint14.python" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/4 Testing: checkpoint14.manifest
+2/4 Test: checkpoint14.manifest
+Command: "/vercel/sandbox/.venv/bin/python3.11" "/vercel/sandbox/repo/tools/import_assets.py" "--root" "/vercel/sandbox/repo" "--validate" "--json"
+Directory: /vercel/sandbox/repo
+"checkpoint14.manifest" start time: Dec 24 12:12 UTC
+Output:
+----------------------------------------------------------
+{
+  "assets": 20,
+  "check_files": false,
+  "command": "validate",
+  "errors": [],
+  "ok": true,
+  "procedural_assets": 2
+}
+<end of output>
+Test time =   0.13 sec
+----------------------------------------------------------
+Test Passed.
+"checkpoint14.manifest" end time: Dec 24 12:12 UTC
+"checkpoint14.manifest" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/4 Testing: checkpoint14.unit
+3/4 Test: checkpoint14.unit
+Command: "/vercel/sandbox/repo/build/bin/checkpoint14_tests"
+Directory: /vercel/sandbox/repo/build/tests
+"checkpoint14.unit" start time: Dec 24 12:12 UTC
+Output:
+----------------------------------------------------------
+Randomness seeded to: 3385255315
+===============================================================================
+All tests passed (255 assertions in 12 test cases)
+
+<end of output>
+Test time =   0.23 sec
+----------------------------------------------------------
+Test Passed.
+"checkpoint14.unit" end time: Dec 24 12:12 UTC
+"checkpoint14.unit" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/4 Testing: checkpoint14.headless
+4/4 Test: checkpoint14.headless
+Command: "/vercel/sandbox/repo/build/bin/checkpoint14"
+Directory: /vercel/sandbox/repo
+"checkpoint14.headless" start time: Dec 24 12:12 UTC
+Output:
+----------------------------------------------------------
+INFO: Initializing raylib 6.0
+INFO: Platform backend: DESKTOP (GLFW)
+INFO: Supported raylib modules:
+INFO:     > rcore:..... loaded (mandatory)
+INFO:     > rlgl:...... loaded (mandatory)
+INFO:     > rshapes:... loaded (optional)
+INFO:     > rtextures:. loaded (optional)
+INFO:     > rtext:..... loaded (optional)
+INFO:     > rmodels:... loaded (optional)
+INFO:     > raudio:.... loaded (optional)
+WARNING: GLFW: Error: 65550 Description: X11: Failed to open display 
+WARNING: GLFW: Failed to initialize GLFW
+WARNING: SYSTEM: Failed to initialize platform
+WARNING: CP14: no display available, the game window was not opened
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"checkpoint14.headless" end time: Dec 24 12:12 UTC
+"checkpoint14.headless" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 24 12:12 UTC

@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/vercel/sandbox/repo/build/_deps/jolt-build/CMakeFiles/_CMakeLTOTest-C/bin/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

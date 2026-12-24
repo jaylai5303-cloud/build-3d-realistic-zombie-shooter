@@ -1,0 +1,33 @@
+_deps/jolt-build/CMakeFiles/Jolt.dir/__/Jolt/Physics/Body/MotionProperties.cpp.o: \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Jolt/Physics/Body/MotionProperties.cpp \
+ /usr/include/stdc-predef.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Physics/Body/MotionProperties.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Core/Atomics.h \
+ /usr/include/c++/12/atomic /usr/include/c++/12/bits/atomic_base.h \
+ /usr/include/x86_64-linux-gnu/c++/12/bits/c++config.h \
+ /usr/lib/gcc/x86_64-linux-gnu/12/include/stdint.h \
+ /usr/include/c++/12/bits/atomic_lockfree_defines.h \
+ /usr/include/c++/12/bits/move.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Geometry/Sphere.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Geometry/AABox.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Geometry/Triangle.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Geometry/IndexedTriangle.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Geometry/Plane.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Physics/Body/AllowedDOFs.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Physics/Body/MotionQuality.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Physics/Body/BodyAccess.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Physics/Body/MotionType.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Physics/Body/BodyType.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Physics/Body/MassProperties.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/ObjectStream/SerializableObject.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/ObjectStream/ObjectStream.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Core/Reference.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Core/RTTI.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/ObjectStream/SerializableAttribute.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/ObjectStream/ObjectStreamTypes.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Core/NonCopyable.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Physics/DeterminismLog.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Physics/Body/MotionProperties.inl \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Physics/StateRecorder.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Core/StreamIn.h \
+ /vercel/sandbox/repo/build/_deps/jolt-src/Build/../Jolt/Core/StreamOut.h

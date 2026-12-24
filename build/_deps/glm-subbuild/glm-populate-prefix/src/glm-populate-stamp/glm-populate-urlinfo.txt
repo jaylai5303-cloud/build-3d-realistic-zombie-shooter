@@ -1,0 +1,12 @@
+# This is a generated file and its contents are an internal implementation detail.
+# The download step will be re-executed if anything in this file changes.
+# No other meaning or use of this file is supported.
+
+method=url
+command=/vercel/sandbox/.venv/lib/python3.11/site-packages/cmake/data/bin/cmake;-DCMAKE_MESSAGE_LOG_LEVEL=VERBOSE;-P;/vercel/sandbox/repo/build/_deps/glm-subbuild/glm-populate-prefix/src/glm-populate-stamp/download-glm-populate.cmake;COMMAND;/vercel/sandbox/.venv/lib/python3.11/site-packages/cmake/data/bin/cmake;-DCMAKE_MESSAGE_LOG_LEVEL=VERBOSE;-P;/vercel/sandbox/repo/build/_deps/glm-subbuild/glm-populate-prefix/src/glm-populate-stamp/verify-glm-populate.cmake;COMMAND;/vercel/sandbox/.venv/lib/python3.11/site-packages/cmake/data/bin/cmake;-DCMAKE_MESSAGE_LOG_LEVEL=VERBOSE;-P;/vercel/sandbox/repo/build/_deps/glm-subbuild/glm-populate-prefix/src/glm-populate-stamp/extract-glm-populate.cmake
+source_dir=/vercel/sandbox/repo/build/_deps/glm-src
+work_dir=/vercel/sandbox/repo/build/_deps
+url(s)=https://github.com/g-truc/glm/archive/refs/tags/1.0.3.tar.gz
+hash=SHA256=6775e47231a446fd086d660ecc18bcd076531cfedd912fbd66e576b118607001
+      no_extract=
+

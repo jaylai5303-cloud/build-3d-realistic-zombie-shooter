@@ -69,6 +69,7 @@ FetchContent_Declare(
     jolt
     URL "https://github.com/jrouwe/JoltPhysics/archive/refs/tags/${CP14_JOLT_VERSION}.tar.gz"
     URL_HASH "SHA256=9a0a405f2375dc4bd9f72486c56e1cbc7794c6a62e42fc48fadea45dfc93dacc"
+    SOURCE_SUBDIR Build
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     SYSTEM
 )
@@ -93,8 +94,34 @@ list(SORT CP14_GAME_SOURCES)
 if(CP14_GAME_SOURCES)
     FetchContent_MakeAvailable(raylib glm jolt)
 
+    # Embed GLSL sources from shaders/ as C++ strings so the binary carries one copy
+    # of each shader on desktop and web (no runtime file lookup needed).
+    set(CP14_SHADER_FILES
+        pbr.vs pbr.fs shadow.vs shadow.fs rain.vs rain.fs post.vs post.fs
+    )
+    set(CP14_SHADER_HEADER "${CMAKE_CURRENT_BINARY_DIR}/generated/cp14_shader_sources.h")
+    file(WRITE "${CP14_SHADER_HEADER}" "// Generated from shaders/ by CMake. Do not edit.\n#pragma once\n")
+    if(EMSCRIPTEN)
+        set(CP14_GLSL_HEADER "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n")
+    else()
+        set(CP14_GLSL_HEADER "#version 330\n")
+    endif()
+    foreach(CP14_SHADER IN LISTS CP14_SHADER_FILES)
+        set(CP14_SHADER_PATH "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${CP14_SHADER}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CP14_SHADER_PATH}")
+        file(READ "${CP14_SHADER_PATH}" CP14_SHADER_SOURCE)
+        string(TOUPPER "${CP14_SHADER}" CP14_SHADER_SYMBOL)
+        string(REPLACE "." "_" CP14_SHADER_SYMBOL "${CP14_SHADER_SYMBOL}")
+        file(APPEND "${CP14_SHADER_HEADER}" "inline constexpr const char* kShader_${CP14_SHADER_SYMBOL} = R\"GLSL(${CP14_GLSL_HEADER}${CP14_SHADER_SOURCE})GLSL\";\n")
+    endforeach()
+
     add_executable(checkpoint14 ${CP14_GAME_SOURCES})
-    target_include_directories(checkpoint14 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_include_directories(checkpoint14 PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_BINARY_DIR}/generated"
+        "${jolt_SOURCE_DIR}"
+        "${glm_SOURCE_DIR}"
+    )
     target_compile_features(checkpoint14 PRIVATE cxx_std_20)
     target_link_libraries(checkpoint14 PRIVATE raylib glm::glm Jolt)
     target_compile_definitions(checkpoint14 PRIVATE
