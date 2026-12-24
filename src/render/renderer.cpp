@@ -793,6 +793,8 @@ void Renderer::Impl::drawPost(const RenderState& rs, float healthFraction) {
     if (!postReady) return;
     ClearBackground(BLACK);
     BeginShaderMode(post);
+    // raylib 6 BeginShaderMode only selects the program for the next batch flush; rlSetUniform needs it bound.
+    rlEnableShader(post.id);
     const float resolution[2] = {static_cast<float>(sceneW), static_cast<float>(sceneH)};
     rlSetUniform(locPostResolution, resolution, SHADER_UNIFORM_VEC2, 1);
     rlSetUniform(locPostTime, &rs.time, SHADER_UNIFORM_FLOAT, 1);
