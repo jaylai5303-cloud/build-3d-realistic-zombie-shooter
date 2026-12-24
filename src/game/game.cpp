@@ -158,6 +158,19 @@ void Game::stepPlaying(const StepInput& input) {
         }
     }
 
+    {
+        const WeaponState& cur = loadout_.current();
+        if (cur.loaded == 0 && !cur.reloading && !loadout_.swapping() && cur.reserve > 0) {
+            if (loadout_.startReload()) {
+                GameEvent ev;
+                ev.type = EventType::ReloadStart;
+                ev.weapon = static_cast<int>(loadout_.activeId());
+                ev.position = player_.eyePosition();
+                events_.push_back(ev);
+            }
+        }
+    }
+
     const WaveTick waveTick = waves_.update(dt, zombies_.aliveCount());
     if (waveTick.waveStarted) {
         GameEvent ev;
@@ -237,16 +250,42 @@ void Game::spawnZombie() {
     }
     const bool runner = waves_.runnerDue(nextFloat());
     const float yaw = std::atan2(player_.position.x - spawn.x, -(player_.position.z - spawn.z));
-    zombies_.spawn(runner ? ZombieKind::Runner : ZombieKind::Walker, spawn, yaw);
+    const int index = zombies_.spawn(runner ? ZombieKind::Runner : ZombieKind::Walker, spawn, yaw);
+    if (index < 0) return;
+    Zombie& spawned = zombies_.at(index);
+    spawned.spawnTime = 0.0f;
+    spawned.deathTime = 0.0f;
+    spawned.dying = false;
+    spawned.velocity = {0.0f, 0.0f};
+    spawned.attackCooldown = 0.35f;
+    emit(EventType::ZombieSpawn, {spawn.x, 0.05f, spawn.z}, 0.0f);
 }
 
 void Game::updateZombies(float dt) {
     for (int i = 0; i < kZombiePoolSize && state_ == GameState::Playing; ++i) {
         Zombie& zombie = zombies_.at(i);
-        if (!zombie.active) continue;
+        if (!zombie.active) {
+            if (zombie.dying) {
+                zombie.deathTime += dt;
+                zombie.hitFlash = std::max(0.0f, zombie.hitFlash - dt * 4.5f);
+                if (zombie.deathTime >= kZombieDeathTime) {
+                    zombie.dying = false;
+                    zombie.deathTime = 0.0f;
+                    zombie.velocity = {0.0f, 0.0f};
+                }
+            }
+            continue;
+        }
         const ZombieDef& def = zombieDef(zombie.kind);
         zombie.attackCooldown = std::max(0.0f, zombie.attackCooldown - dt);
         zombie.hitFlash = std::max(0.0f, zombie.hitFlash - dt * 4.5f);
+        if (zombie.spawnTime < kZombieSpawnTime) {
+            zombie.spawnTime = std::min(kZombieSpawnTime, zombie.spawnTime + dt);
+            zombie.velocity = {0.0f, 0.0f};
+            const Vec2 toward = player_.position - zombie.position;
+            if (lengthSq(toward) > 1e-6f) zombie.yaw = std::atan2(toward.x, -toward.z);
+            continue;
+        }
         zombie.animPhase += dt * (2.0f + def.speed * 1.4f);
         zombie.growlTimer -= dt;
         if (zombie.growlTimer <= 0.0f) {
@@ -418,6 +457,10 @@ void Game::applyZombieDamage(int index, float damage, bool headshot, Vec3 point)
 
     if (zombie.health <= 0.0f) {
         zombie.active = false;
+        zombie.dying = true;
+        zombie.spawnTime = kZombieSpawnTime;
+        zombie.deathTime = 0.0f;
+        zombie.deathDir = (zombie.serial % 4 == 0) ? -1.0f : 1.0f;
         zombie.velocity = {0.0f, 0.0f};
         ++stats_.kills;
         stats_.score += headshot ? 150 : 100;

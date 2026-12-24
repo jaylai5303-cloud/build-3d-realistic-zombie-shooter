@@ -177,6 +177,9 @@ void Input::pollGameplay(float dt, const Settings& settings, GameplayInput& out)
                   (padAvailable() && IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT));
     step.aim = IsMouseButtonDown(MOUSE_BUTTON_RIGHT) ||
                (padAvailable() && GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_TRIGGER) > 0.35f) || cp14TouchAim();
+    step.jump = IsKeyDown(KEY_SPACE) ||
+                (padAvailable() && IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN)) ||
+                cp14TouchConsumeAction("jump") > 0;
     out.pausePressed = pauseLatched_;
 
     reloadLatched_ = false;

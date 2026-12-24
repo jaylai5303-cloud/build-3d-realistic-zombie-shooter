@@ -61,7 +61,7 @@ void ZombiePool::clear() {
 int ZombiePool::spawn(ZombieKind kind, Vec2 position, float yaw) {
     for (int i = 0; i < kZombiePoolSize; ++i) {
         Zombie& zombie = zombies[static_cast<std::size_t>(i)];
-        if (zombie.active) continue;
+        if (zombie.active || zombie.dying) continue;
         const ZombieDef& def = zombieDef(kind);
         zombie = Zombie{};
         zombie.active = true;
@@ -91,6 +91,7 @@ ZombieHit ZombiePool::raycast(Vec3 origin, Vec3 direction, float maxDistance) co
     for (int i = 0; i < kZombiePoolSize; ++i) {
         const Zombie& zombie = zombies[static_cast<std::size_t>(i)];
         if (!zombie.active) continue;
+        if (zombie.spawnTime < kZombieSpawnTime * 0.6f) continue;
         const ZombieDef& def = zombieDef(zombie.kind);
         const Vec3 base{zombie.position.x, 0.0f, zombie.position.z};
         const float headDist = raySphere(origin, direction, {base.x, def.headY, base.z}, def.headRadius);

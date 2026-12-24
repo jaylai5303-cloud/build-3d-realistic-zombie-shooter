@@ -15,6 +15,7 @@ struct HudState {
     bool hitHead = false;
     float damageFlash = 0.0f;
     bool touchActive = false;
+    float scopeBlend = 0.0f;
     float time = 0.0f;
 };
 

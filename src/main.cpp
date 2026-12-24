@@ -203,6 +203,15 @@ public:
                                      ? std::sin(clampf(game_.loadout().swapProgress(), 0.0f, 1.0f) * kPi)
                                      : 0.0f;
         swapAnim_ += (swapTarget - swapAnim_) * clampf(frameDt * 22.0f, 0.0f, 1.0f);
+        {
+            const bool pistolScope = game_.state() == GameState::Playing &&
+                                     game_.loadout().activeId() == WeaponId::Pistol && game_.player().aiming &&
+                                     !game_.player().crouching && !game_.loadout().current().reloading &&
+                                     !game_.loadout().swapping();
+            const float scopeTarget = pistolScope ? 1.0f : 0.0f;
+            scopeBlend_ += (scopeTarget - scopeBlend_) * clampf(frameDt * 15.0f, 0.0f, 1.0f);
+            if (std::fabs(scopeTarget - scopeBlend_) < 0.004f) scopeBlend_ = scopeTarget;
+        }
 
         vfx_.update(frameDt);
         audio_.applySettings(settings_);
@@ -228,6 +237,7 @@ public:
                     hud.hitHead = hitHead_;
                     hud.damageFlash = damageFlash_;
                     hud.touchActive = platform::touchCoarse();
+                    hud.scopeBlend = scopeBlend_;
                     hud.time = time_;
                     ui_.drawHud(game_, renderer_, hud);
                 }
@@ -252,6 +262,7 @@ private:
         rs_.prevPlayerPos = p.position;
         rs_.prevYaw = p.yaw;
         rs_.prevPitch = p.pitch;
+        rs_.prevJump = p.jumpHeight;
         for (int i = 0; i < kZombiePoolSize; ++i) {
             rs_.prevZombiePos[static_cast<std::size_t>(i)] = game_.zombies().at(i).position;
         }
@@ -262,6 +273,7 @@ private:
         renderAlpha_ = 1.0f;
         fireKick_ = 0.0f;
         swapAnim_ = 0.0f;
+        scopeBlend_ = 0.0f;
         hitmarker_ = 0.0f;
         hitHead_ = false;
         damageFlash_ = 0.0f;
@@ -316,6 +328,11 @@ private:
         rs_.alpha = renderAlpha_;
         rs_.time = time_;
         rs_.fireKick = fireKick_;
+        const WeaponState& weapon = game_.loadout().current();
+        rs_.reloading = weapon.reloading;
+        rs_.reloadProgress = (weapon.reloading && weapon.reloadTotal > 0.0f)
+                                 ? clampf(1.0f - weapon.reloadRemaining / weapon.reloadTotal, 0.0f, 1.0f)
+                                 : 0.0f;
         rs_.swapAnim = swapAnim_;
         rs_.hitmarker = clampf(hitmarker_, 0.0f, 1.0f);
         rs_.hitmarkerHead = hitHead_;
@@ -397,6 +414,7 @@ private:
     float time_ = 0.0f;
     float fireKick_ = 0.0f;
     float swapAnim_ = 0.0f;
+    float scopeBlend_ = 0.0f;
     float hitmarker_ = 0.0f;
     bool hitHead_ = false;
     float damageFlash_ = 0.0f;

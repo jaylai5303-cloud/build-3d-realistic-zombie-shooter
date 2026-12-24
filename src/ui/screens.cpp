@@ -113,7 +113,7 @@ MenuAction Ui::drawTitle(const platform::MenuInput& in, int& focus) {
     if (button(in, "SETTINGS", x + bw * 0.5f, by + bh + 14.0f * s, bw, focus == 1, false)) return MenuAction::Settings;
 
     const float fy = H - 64.0f * s;
-    text("WASD move / Mouse aim + fire / RMB aim / R reload / Q swap / Shift sprint / C crouch / Esc pause", x, fy,
+    text("WASD move / Space jump / Mouse aim + fire / RMB aim / R reload / Q swap / Shift sprint / C crouch / Esc pause", x, fy,
          13.5f, theme::textMuted, false);
     text("Gamepad and touch controls supported", x, fy + 20.0f * s, 13.5f, theme::textFaint, false);
     return MenuAction::None;

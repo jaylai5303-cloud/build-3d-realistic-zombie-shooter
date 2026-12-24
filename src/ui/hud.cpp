@@ -20,6 +20,44 @@ void Ui::drawHud(const Game& game, const render::Renderer& renderer, const HudSt
         return Rectangle{x * s, y * s, w * s, h * s};
     };
 
+    // ---- Pistol scope lens (drawn first so the HUD panels stay readable on top) ----
+    if (hud.scopeBlend > 0.001f) {
+        const float cx = W * 0.5f;
+        const float cy = H * 0.5f;
+        const float t = clampf(hud.scopeBlend, 0.0f, 1.0f);
+        const float ease = 1.0f - (1.0f - t) * (1.0f - t);
+        const float minDim = std::fmin(W, H);
+        const float lensR = minDim * 0.47f;
+        const float farR = std::hypot(W, H) * 1.1f;
+        const float r = lensR + (farR - lensR) * (1.0f - ease);
+        DrawRing(Vector2{cx, cy}, r, farR, 0.0f, 360.0f, 96, theme::bgDeep);
+        const float glass = clampf((t - 0.30f) / 0.70f, 0.0f, 1.0f);
+        if (glass > 0.0f) {
+            DrawCircleV(Vector2{cx, cy}, r, Fade(Color{6, 16, 20, 255}, 0.10f * glass));
+            const Color shade = Fade(theme::bgDeep, 0.32f * glass);
+            DrawRing(Vector2{cx, cy}, r * 0.80f, r, 0.0f, 360.0f, 96, shade);
+            DrawRing(Vector2{cx, cy}, r * 0.90f, r, 0.0f, 360.0f, 96, shade);
+            const float bezel = minDim * 0.016f;
+            DrawRing(Vector2{cx, cy}, r - bezel, r, 0.0f, 360.0f, 96, Fade(theme::borderStrong, glass));
+            DrawRing(Vector2{cx, cy}, r - bezel * 1.55f, r - bezel, 0.0f, 360.0f, 96, Fade(theme::surface, glass));
+            const Color line = Fade(theme::text, 0.78f * glass);
+            const float th = std::fmax(1.5f, 1.5f * s);
+            const float gap = 7.0f * s;
+            const float arm = r * 0.52f;
+            DrawRectangleRec(Rectangle{cx - th * 0.5f, cy - arm, th, arm - gap}, line);
+            DrawRectangleRec(Rectangle{cx - th * 0.5f, cy + gap, th, arm - gap}, line);
+            DrawRectangleRec(Rectangle{cx - arm, cy - th * 0.5f, arm - gap, th}, line);
+            DrawRectangleRec(Rectangle{cx + gap, cy - th * 0.5f, arm - gap, th}, line);
+            for (int i = 1; i <= 3; ++i) {
+                const float y = cy + gap + arm * 0.24f * static_cast<float>(i);
+                const float w = (i == 3) ? 8.0f * s : 5.0f * s;
+                DrawRectangleRec(Rectangle{cx - w, y, w * 2.0f, th}, line);
+            }
+            DrawCircleV(Vector2{cx, cy}, 2.2f * s, Fade(theme::amber, glass));
+            textCentered("1.6x SCOPE", cx, cy + r * 0.66f, 13.0f, Fade(theme::textMuted, glass * 0.9f), true);
+        }
+    }
+
     // ---- Objective panel (top-left) ----
     {
         const Rectangle panel = rect(24.0f, 24.0f, 360.0f, 82.0f);
@@ -138,11 +176,13 @@ void Ui::drawHud(const Game& game, const render::Renderer& renderer, const HudSt
         const float len = 8.0f * s;
         const float th = std::fmax(1.5f, 2.0f * s);
         const Color c{232, 238, 242, 215};
-        DrawRectangleRec(Rectangle{cx - th * 0.5f, cy - gap - len, th, len}, c);
-        DrawRectangleRec(Rectangle{cx - th * 0.5f, cy + gap, th, len}, c);
-        DrawRectangleRec(Rectangle{cx - gap - len, cy - th * 0.5f, len, th}, c);
-        DrawRectangleRec(Rectangle{cx + gap, cy - th * 0.5f, len, th}, c);
-        DrawCircle(static_cast<int>(cx), static_cast<int>(cy), 1.6f * s, c);
+        if (hud.scopeBlend < 0.01f) {
+            DrawRectangleRec(Rectangle{cx - th * 0.5f, cy - gap - len, th, len}, c);
+            DrawRectangleRec(Rectangle{cx - th * 0.5f, cy + gap, th, len}, c);
+            DrawRectangleRec(Rectangle{cx - gap - len, cy - th * 0.5f, len, th}, c);
+            DrawRectangleRec(Rectangle{cx + gap, cy - th * 0.5f, len, th}, c);
+            DrawCircle(static_cast<int>(cx), static_cast<int>(cy), 1.6f * s, c);
+        }
 
         if (hud.hitmarker > 0.0f) {
             const float a = clampf(hud.hitmarker, 0.0f, 1.0f);
@@ -182,7 +222,7 @@ void Ui::drawHud(const Game& game, const render::Renderer& renderer, const HudSt
     // ---- First-run control hint ----
     if (!hud.touchActive && st.time < 9.0f && game.state() == GameState::Playing) {
         const float alpha = clampf((9.0f - st.time) / 1.5f, 0.0f, 1.0f);
-        const char* hint = "WASD move  /  LMB fire  /  RMB aim  /  R reload  /  Q swap  /  Shift sprint  /  C crouch";
+        const char* hint = "WASD move  /  Space jump  /  LMB fire  /  RMB aim  /  R reload  /  Q swap  /  Shift sprint  /  C crouch";
         const Color c{147, 164, 178, static_cast<unsigned char>(alpha * 220.0f)};
         textCentered(hint, W * 0.5f, H - 44.0f * s, 13.5f, c, false);
     }

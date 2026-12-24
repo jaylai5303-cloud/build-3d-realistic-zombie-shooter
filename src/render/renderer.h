@@ -14,8 +14,11 @@ struct RenderState {
     Vec2 prevPlayerPos{};
     float prevYaw = 0.0f;
     float prevPitch = 0.0f;
+    float prevJump = 0.0f;
     std::array<Vec2, kZombiePoolSize> prevZombiePos{};
     float fireKick = 0.0f;
+    bool reloading = false;
+    float reloadProgress = 0.0f;
     float swapAnim = 0.0f;
     float hitmarker = 0.0f;
     bool hitmarkerHead = false;

@@ -171,6 +171,13 @@ void Vfx::handleEvent(const GameEvent& ev, Vec3 playerEye, float yaw, bool reduc
                   2.6f, 0.04f, 110, 8, 8, 0.42f, 0.9f);
             break;
         }
+        case EventType::ZombieSpawn: {
+            burst(ev.position, {0.0f, 1.0f, 0.0f}, static_cast<int>(10 * density + 3), 2, 1.5f, 0.07f, 112, 102, 90,
+                  0.75f, 1.35f);
+            burst(ev.position, {0.0f, 1.0f, 0.0f}, static_cast<int>(5 * density + 1), 2, 2.4f, 0.045f, 92, 84, 74,
+                  0.55f, 0.9f);
+            break;
+        }
         case EventType::Kill: {
             burst(ev.position + Vec3{0.0f, 0.3f, 0.0f}, {0.0f, 1.0f, 0.0f}, static_cast<int>(14 * density + 2), 1,
                   2.2f, 0.055f, 100, 8, 8, 0.6f, 1.0f);

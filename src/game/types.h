@@ -80,6 +80,7 @@ enum class EventType {
     ExtractionOpen,
     ZombieAttack,
     ZombieGrowl,
+    ZombieSpawn,
     Headshot,
     Win,
     Lose,

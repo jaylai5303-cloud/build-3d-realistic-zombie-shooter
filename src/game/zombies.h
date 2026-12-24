@@ -21,8 +21,12 @@ struct ZombieDef {
 
 const ZombieDef& zombieDef(ZombieKind kind);
 
+constexpr float kZombieSpawnTime = 0.85f;
+constexpr float kZombieDeathTime = 0.9f;
+
 struct Zombie {
     bool active = false;
+    bool dying = false;
     ZombieKind kind = ZombieKind::Walker;
     Vec2 position{};
     Vec2 velocity{};
@@ -32,6 +36,9 @@ struct Zombie {
     float hitFlash = 0.0f;
     float animPhase = 0.0f;
     float growlTimer = 0.0f;
+    float spawnTime = kZombieSpawnTime;
+    float deathTime = 0.0f;
+    float deathDir = 1.0f;
     int serial = 0;
 };
 

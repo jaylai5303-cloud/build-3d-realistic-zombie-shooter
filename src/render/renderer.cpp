@@ -619,14 +619,30 @@ void Renderer::Impl::drawZombies(const Game& game, const RenderState& rs, bool s
     };
     for (int i = 0; i < kZombiePoolSize; ++i) {
         const Zombie& z = game.zombies().at(i);
-        if (!z.active) continue;
-        const Vec2 p = lerp(rs.prevZombiePos[static_cast<std::size_t>(i)], z.position, rs.alpha);
+        if (!z.active && !z.dying) continue;
+        const bool dying = z.dying;
+        const Vec2 p = z.active ? lerp(rs.prevZombiePos[static_cast<std::size_t>(i)], z.position, rs.alpha) : z.position;
         const bool runner = z.kind == ZombieKind::Runner;
         const float flash = clampf(z.hitFlash, 0.0f, 1.0f);
-        const float lean = runner ? 0.32f : 0.12f;
+
+        // Spawn: claw up out of the ground with arms reaching and a slight sway.
+        const float spawnProg = dying ? 1.0f : clampf(z.spawnTime / kZombieSpawnTime, 0.0f, 1.0f);
+        const float emerge = 1.0f - spawnProg;
+        const float spawnEase = 1.0f - emerge * emerge;
+        // Death: fall backwards (forwards on every fourth kill) and settle on the ground.
+        const float deathProg = dying ? clampf(z.deathTime / kZombieDeathTime, 0.0f, 1.0f) : 0.0f;
+        const float fallEase = deathProg < 0.82f ? (deathProg / 0.82f) * (deathProg / 0.82f)
+                                                : 1.0f - 0.06f * std::sin((deathProg - 0.82f) / 0.18f * kPi);
+        const float fallPitch = dying ? fallEase * 1.46f * z.deathDir : 0.0f;
+        const float yOff = dying ? 0.12f * fallEase : -2.05f * (1.0f - spawnEase);
+        const float sway = (!dying && emerge > 0.001f && !rs.reducedMotion)
+                               ? std::sin(rs.time * 20.0f + static_cast<float>(i)) * 0.06f * emerge
+                               : 0.0f;
+        const Matrix root = trs({p.x, yOff, p.z}, {1.0f, 1.0f, 1.0f}, z.yaw + sway, fallPitch);
+
+        const float lean = (runner ? 0.32f : 0.12f) + 0.42f * emerge;
         const float ph = z.animPhase;
-        const float moveAmt = clampf(length(z.velocity) / 1.2f, 0.15f, 1.0f);
-        const Matrix root = trs({p.x, 0.0f, p.z}, {1.0f, 1.0f, 1.0f}, z.yaw, 0.0f);
+        const float moveAmt = (dying || spawnProg < 1.0f) ? 0.0f : clampf(length(z.velocity) / 1.2f, 0.15f, 1.0f);
 
         Surface torso = flat(runner ? tint(0.45f, 0.26f, 0.23f) : tint(0.36f, 0.42f, 0.33f), 0.9f, 0.0f);
         Surface pants = flat(tint(0.17f, 0.18f, 0.21f), 0.92f, 0.0f);
@@ -642,18 +658,24 @@ void Renderer::Impl::drawZombies(const Game& game, const RenderState& rs, bool s
 
         emit(cylinder, MatrixMultiply(trs({0.0f, 1.14f - lean * 0.12f, -lean * 0.12f}, {0.62f, 0.78f, 0.44f}, 0.0f, lean), root), torso);
 
-        const float armSwing = std::sin(ph * 0.5f) * 0.22f;
-        const float armPitch = runner ? (-0.85f + armSwing) : (-1.18f + armSwing);
-        const float armPitchR = runner ? (-0.95f - armSwing) : (-1.05f - armSwing);
+        const float armSwing = std::sin(ph * 0.5f) * 0.22f * moveAmt;
+        float armPitch = runner ? (-0.85f + armSwing) : (-1.18f + armSwing);
+        float armPitchR = runner ? (-0.95f - armSwing) : (-1.05f - armSwing);
+        // Clawing up out of the ground: arms reach higher; dying: arms drop limp.
+        armPitch -= 0.6f * emerge;
+        armPitchR -= 0.6f * emerge;
+        armPitch += 0.85f * fallEase;
+        armPitchR += 0.85f * fallEase;
         emit(cylinder, MatrixMultiply(trs({-0.33f, 1.16f, -0.22f}, {0.15f, 0.64f, 0.15f}, 0.0f, armPitch), root), torso);
         emit(cylinder, MatrixMultiply(trs({0.33f, 1.16f, -0.22f}, {0.15f, 0.64f, 0.15f}, 0.0f, armPitchR), root), torso);
 
         const float headDrop = 1.62f - lean * 0.32f;
         emit(sphere, MatrixMultiply(trs({0.0f, headDrop, -0.06f - lean * 0.30f}, {0.40f, 0.44f, 0.40f}, 0.0f, 0.0f), root), skin);
 
-        if (!shadowPass) {
+        if (!shadowPass && (!dying || fallEase < 0.6f)) {
+            const float eyeGlow = 2.6f * (1.0f - fallEase);
             Surface eyes = glowing(runner ? tint(1.0f, 0.2f, 0.15f) : tint(1.0f, 0.6f, 0.25f),
-                                   runner ? Vec3{1.0f, 0.12f, 0.06f} : Vec3{1.0f, 0.5f, 0.12f}, 2.6f);
+                                   runner ? Vec3{1.0f, 0.12f, 0.06f} : Vec3{1.0f, 0.5f, 0.12f}, eyeGlow);
             eyes.unlit = 1.0f;
             const float eyeY = headDrop + 0.04f;
             const float eyeZ = -0.26f - lean * 0.30f;
@@ -728,24 +750,35 @@ void Renderer::Impl::drawViewModel(const Game& game, const RenderState& rs, Vec3
     const Player& player = game.player();
     const bool shotgun = game.loadout().activeId() == WeaponId::Shotgun;
     const float recoil = clampf(rs.fireKick, 0.0f, 1.0f);
+    const float motion = rs.reducedMotion ? 0.45f : 1.0f;
+    const float shotKick = recoil * motion;
+    const float reloadP = rs.reloading ? clampf(rs.reloadProgress, 0.0f, 1.0f) : 0.0f;
+    const float reloadDip = rs.reloading ? std::sin(reloadP * kPi) * motion : 0.0f;
 
     rlDisableDepthTest();
 
     const float bobScale = clampf(player.speed / 4.5f, 0.0f, 1.0f) * (1.0f - aimBlend * 0.8f);
     const float bobX = std::sin(player.stepTime * 2.0f) * 0.010f * bobScale;
     const float bobY = -std::fabs(std::cos(player.stepTime * 2.0f)) * 0.012f * bobScale + 0.004f;
-    const float aimX = 0.0f;
-    const float aimY = shotgun ? -0.075f : -0.045f;
-    const float aimZ = -0.05f;
+    // Pistol aiming is a scope view: the HUD draws the scope lens and the 3D pistol lowers out of the frame.
+    const float aimX = shotgun ? 0.085f : 0.17f;
+    const float aimY = shotgun ? -0.095f : -0.34f;
+    const float aimZ = shotgun ? -0.03f : 0.0f;
+    if (!shotgun && aimBlend > 0.45f) return;
     Vec3 base;
-    base.x = (shotgun ? 0.19f : 0.16f) * (1.0f - aimBlend) + aimX * aimBlend + bobX;
-    base.y = (shotgun ? -0.20f : -0.17f) * (1.0f - aimBlend) + aimY * aimBlend + bobY - rs.swapAnim * 0.28f;
-    base.z = (shotgun ? -0.36f : -0.34f) * (1.0f - aimBlend) + aimZ * aimBlend + recoil * (shotgun ? 0.085f : 0.05f);
+    base.x = (shotgun ? 0.19f : 0.16f) * (1.0f - aimBlend) + aimX * aimBlend + bobX + reloadDip * (shotgun ? -0.06f : -0.055f);
+    base.y = (shotgun ? -0.20f : -0.17f) * (1.0f - aimBlend) + aimY * aimBlend + bobY - rs.swapAnim * 0.28f -
+             reloadDip * 0.17f - reloadDip * reloadDip * 0.04f + shotKick * 0.012f;
+    base.z = (shotgun ? -0.36f : -0.34f) * (1.0f - aimBlend) + aimZ * aimBlend + shotKick * (shotgun ? 0.085f : 0.05f) +
+             reloadDip * 0.03f;
 
     const Matrix parent = MatrixMultiply(basisPitch(yaw, pitch), translateMat(eye));
+    // Muzzle kick pitches the gun up on every shot; reloading rolls it inward and tips the barrel down.
+    const float gunPitch = shotKick * (shotgun ? 0.17f : 0.12f) - reloadDip * 0.32f;
+    const float gunYaw = reloadDip * (shotgun ? -0.18f : 0.22f);
+    const Matrix gunRoot = MatrixMultiply(parent, MatrixMultiply(translateMat(base), basisPitch(gunYaw, gunPitch)));
     auto part = [&](Mesh mesh, Vec3 local, Vec3 scale, float pitchRot, const Surface& s) {
-        const Vec3 p{base.x + local.x, base.y + local.y, base.z + local.z};
-        drawMesh(mesh, MatrixMultiply(trs(p, scale, 0.0f, pitchRot), parent), s);
+        drawMesh(mesh, MatrixMultiply(trs(local, scale, 0.0f, pitchRot), gunRoot), s);
     };
 
     Surface steel = flat(tint(0.20f, 0.22f, 0.25f), 0.35f, 0.85f);
@@ -754,20 +787,43 @@ void Renderer::Impl::drawViewModel(const Game& game, const RenderState& rs, Vec3
     Surface glove = flat(tint(0.14f, 0.16f, 0.13f), 0.9f, 0.0f);
 
     if (!shotgun) {
-        part(cube, {0.0f, 0.015f, -0.26f}, {0.052f, 0.075f, 0.24f}, 0.0f, steel);
-        part(cube, {0.0f, 0.03f, -0.40f}, {0.032f, 0.03f, 0.07f}, 0.0f, dark);
-        part(cube, {0.0f, -0.075f, -0.175f}, {0.05f, 0.125f, 0.07f}, 0.25f, dark);
+        // Slide blowback on fire; magazine drops out and is seated again during a reload.
+        const float slide = shotKick * 0.055f;
+        float magDrop = 0.0f;
+        if (rs.reloading) {
+            if (reloadP < 0.25f) magDrop = reloadP / 0.25f;
+            else if (reloadP < 0.62f) magDrop = 1.0f;
+            else if (reloadP < 0.85f) magDrop = 1.0f - (reloadP - 0.62f) / 0.23f;
+        }
+        magDrop *= motion;
+        part(cube, {0.0f, 0.015f, -0.26f + slide}, {0.052f, 0.075f, 0.24f}, 0.0f, steel);
+        part(cube, {0.0f, 0.03f, -0.40f + slide}, {0.032f, 0.03f, 0.07f}, 0.0f, dark);
+        if (magDrop < 0.96f) {
+            part(cube, {0.0f, -0.075f - magDrop * 0.26f, -0.175f + magDrop * 0.05f}, {0.05f, 0.125f, 0.07f}, 0.25f, dark);
+        }
         part(cube, {0.0f, -0.035f, -0.27f}, {0.028f, 0.012f, 0.085f}, 0.0f, dark);
-        part(cube, {0.0f, 0.058f, -0.37f}, {0.012f, 0.016f, 0.03f}, 0.0f, steel);
+        part(cube, {0.0f, 0.058f, -0.37f + slide}, {0.012f, 0.016f, 0.03f}, 0.0f, steel);
         part(cube, {0.005f, -0.07f, -0.16f}, {0.08f, 0.095f, 0.11f}, 0.0f, glove);
     } else {
+        // Pump handle rides the recoil back on each shot and cycles with every shell loaded.
+        const float pump = shotKick * 0.085f + (rs.reloading ? std::sin(reloadP * kPi) * 0.07f * motion : 0.0f);
         part(cube, {0.0f, 0.02f, -0.28f}, {0.068f, 0.092f, 0.32f}, 0.0f, steel);
         part(cylinder, {0.0f, 0.055f, -0.62f}, {0.055f, 0.60f, 0.055f}, -kPi * 0.5f, dark);
         part(cylinder, {0.0f, 0.005f, -0.58f}, {0.045f, 0.50f, 0.045f}, -kPi * 0.5f, dark);
-        part(cube, {0.0f, 0.0f, -0.47f}, {0.078f, 0.074f, 0.19f}, 0.0f, wood);
+        part(cube, {0.0f, 0.0f, -0.47f + pump}, {0.078f, 0.074f, 0.19f}, 0.0f, wood);
         part(cube, {0.0f, -0.035f, -0.04f}, {0.062f, 0.105f, 0.26f}, 0.0f, wood);
         part(cube, {0.0f, 0.09f, -0.90f}, {0.012f, 0.02f, 0.02f}, 0.0f, steel);
-        part(cube, {-0.005f, -0.05f, -0.47f}, {0.095f, 0.075f, 0.11f}, 0.0f, glove);
+        part(cube, {-0.005f, -0.05f, -0.47f + pump}, {0.095f, 0.075f, 0.11f}, 0.0f, glove);
+    }
+
+    // Muzzle flash: a brief hot burst at the barrel tip on each shot.
+    if (shotKick > 0.55f) {
+        const float f = (shotKick - 0.55f) / 0.45f;
+        Surface flash = glowing(tint(1.0f, 0.76f, 0.40f), Vec3{1.0f, 0.55f, 0.2f}, 2.4f * f + 1.0f);
+        flash.unlit = 1.0f;
+        const Vec3 muzzle = shotgun ? Vec3{0.0f, 0.055f, -0.98f} : Vec3{0.0f, 0.03f, -0.50f};
+        const float size = (shotgun ? 0.028f : 0.02f) + 0.022f * f;
+        drawMesh(sphere, MatrixMultiply(trs(muzzle, {size, size, size * 1.8f}, 0.0f, 0.0f), gunRoot), flash);
     }
 
     rlEnableDepthTest();
@@ -829,10 +885,14 @@ void Renderer::Impl::render(const Game& game, const RenderState& rs, const Vfx& 
     const Vec2 ppos = lerp(rs.prevPlayerPos, player.position, rs.alpha);
     const float yaw = rs.prevYaw + (player.yaw - rs.prevYaw) * rs.alpha;
     const float pitch = clampf(rs.prevPitch + (player.pitch - rs.prevPitch) * rs.alpha, -1.45f, 1.45f);
-    const Vec3 eyeBase{ppos.x, player.groundY + player.eyeHeight, ppos.z};
+    const float jumpY = rs.prevJump + (player.jumpHeight - rs.prevJump) * rs.alpha;
+    const Vec3 eyeBase{ppos.x, player.groundY + jumpY + player.eyeHeight, ppos.z};
 
     const float dt = clampf(GetFrameTime(), 0.0f, 0.1f);
-    aimBlend += ((player.aiming ? 1.0f : 0.0f) - aimBlend) * clampf(dt * 12.0f, 0.0f, 1.0f);
+    const bool pistolActive = game.loadout().activeId() == WeaponId::Pistol;
+    const bool aimAllowed = player.aiming && !game.loadout().current().reloading && !game.loadout().swapping() &&
+                            !(pistolActive && player.crouching);
+    aimBlend += ((aimAllowed ? 1.0f : 0.0f) - aimBlend) * clampf(dt * 16.0f, 0.0f, 1.0f);
 
     const Vec3 fwd{std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch)};
     const Vec3 right{std::cos(yaw), 0.0f, std::sin(yaw)};
@@ -846,7 +906,8 @@ void Renderer::Impl::render(const Game& game, const RenderState& rs, const Vfx& 
     }
 
     float fov = 72.0f + (player.sprinting ? 3.5f : 0.0f);
-    fov = fov + (52.0f - fov) * aimBlend;
+    const float aimFov = pistolActive ? 42.0f : 56.0f;
+    fov = fov + (aimFov - fov) * aimBlend;
 
     cam.position = Vector3{eye.x, eye.y, eye.z};
     cam.target = Vector3{eye.x + fwd.x * 10.0f, eye.y + fwd.y * 10.0f, eye.z + fwd.z * 10.0f};
@@ -949,9 +1010,9 @@ void Renderer::Impl::render(const Game& game, const RenderState& rs, const Vfx& 
 
     if (vfx.muzzleFlash > 0.02f) {
         rlDisableDepthTest();
-        Surface glow = glowing(tint(1.0f, 0.72f, 0.36f), {1.0f, 0.60f, 0.22f}, 4.0f * vfx.muzzleFlash);
+        Surface glow = glowing(tint(1.0f, 0.72f, 0.36f), {1.0f, 0.60f, 0.22f}, 2.4f * vfx.muzzleFlash);
         glow.unlit = 1.0f;
-        const float fsz = 0.16f + 0.28f * vfx.muzzleFlash;
+        const float fsz = 0.035f + 0.065f * vfx.muzzleFlash;
         drawMesh(sphere, trs(vfx.muzzlePos, {fsz, fsz * 0.8f, fsz}, 0.0f, 0.0f), glow);
         rlEnableDepthTest();
     }

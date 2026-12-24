@@ -20,6 +20,9 @@ struct Player {
     bool crouching = false;
     bool sprinting = false;
     bool aiming = false;
+    float jumpHeight = 0.0f;
+    float verticalVelocity = 0.0f;
+    bool airborne = false;
 
     void reset(Vec2 start, float startYaw);
     Vec3 eyePosition() const;
@@ -38,7 +41,11 @@ struct StepInput {
     bool sprint = false;
     bool crouch = false;
     bool aim = false;
+    bool jump = false;
 };
+
+constexpr float kJumpSpeed = 5.2f;
+constexpr float kJumpGravity = 16.0f;
 
 void updatePlayer(Player& player, const StepInput& input, CollisionWorld& collision, float dt);
 

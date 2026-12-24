@@ -386,3 +386,98 @@ TEST_CASE("jolt physics steps onto the loading dock and crouch moves", "[physics
     CHECK(crouchEnd.x > crouchStart.x);
     CHECK(physics.groundHeight(crouchEnd, true) == Approx(0.0f).margin(0.02f));
 }
+
+TEST_CASE("player jumps and lands", "[player]") {
+    Game game(5);
+    game.startRun();
+    game.waves().reset();
+    game.step({});
+
+    StepInput jump;
+    jump.jump = true;
+    game.step(jump);
+    CHECK(game.player().airborne);
+    CHECK(game.player().jumpHeight > 0.0f);
+
+    settle(game, 0.14f);
+    CHECK(game.player().jumpHeight > 0.3f);
+    CHECK(game.player().eyePosition().y > 1.6f);
+
+    settle(game, 0.9f);
+    CHECK_FALSE(game.player().airborne);
+    CHECK(game.player().jumpHeight == Approx(0.0f).margin(1e-4f));
+}
+
+TEST_CASE("auto reload starts when the pistol magazine empties", "[weapons]") {
+    Game game(9);
+    game.startRun();
+    game.waves().reset();
+    game.step({});
+    Loadout& loadout = game.loadout();
+    loadout.slot(WeaponId::Pistol).loaded = 1;
+    loadout.slot(WeaponId::Pistol).reserve = 10;
+
+    StepInput fire;
+    fire.fire = true;
+    game.step(fire);
+    CHECK(loadout.current().loaded == 0);
+    CHECK(loadout.current().reloading);
+
+    settle(game, 1.35f);
+    CHECK_FALSE(loadout.current().reloading);
+    CHECK(loadout.current().loaded == 10);
+    CHECK(loadout.current().reserve == 0);
+}
+
+TEST_CASE("zombies emerge before chasing and play a timed death animation", "[zombies][animation]") {
+    Game game(23);
+    game.startRun();
+    settle(game, 0.75f);
+
+    int index = -1;
+    for (int i = 0; i < kZombiePoolSize; ++i) {
+        if (game.zombies().at(i).active) {
+            index = i;
+            break;
+        }
+    }
+    REQUIRE(index >= 0);
+    const float initialSpawnTime = game.zombies().at(index).spawnTime;
+    const Vec2 spawnPos = game.zombies().at(index).position;
+    CHECK(initialSpawnTime < kZombieSpawnTime);
+
+    settle(game, 0.3f);
+    CHECK(game.zombies().at(index).spawnTime > initialSpawnTime + 0.2f);
+    CHECK(game.zombies().at(index).spawnTime < kZombieSpawnTime);
+    CHECK(game.zombies().at(index).position.x == Approx(spawnPos.x).margin(1e-4f));
+    CHECK(game.zombies().at(index).position.z == Approx(spawnPos.z).margin(1e-4f));
+
+    settle(game, 0.7f);
+    CHECK(game.zombies().at(index).spawnTime == Approx(kZombieSpawnTime));
+    const Vec2 emergedPos = game.zombies().at(index).position;
+    settle(game, 0.25f);
+    CHECK(length(game.zombies().at(index).position - emergedPos) > 0.05f);
+
+    game.zombies().clear();
+    const int target = game.zombies().spawn(ZombieKind::Walker, {0.0f, 11.5f}, 0.0f);
+    REQUIRE(target >= 0);
+    game.zombies().at(target).health = 1.0f;
+    Player& player = game.player();
+    player.yaw = 0.0f;
+    player.pitch = std::atan2(1.0f - player.eyePosition().y, 5.0f);
+    StepInput fire;
+    fire.fire = true;
+    game.step(fire);
+    CHECK_FALSE(game.zombies().at(target).active);
+    CHECK(game.zombies().at(target).dying);
+    CHECK(game.zombies().at(target).deathTime < 0.05f);
+
+    settle(game, 0.45f);
+    CHECK(game.zombies().at(target).dying);
+    CHECK(game.zombies().at(target).deathTime > 0.35f);
+    CHECK(game.zombies().at(target).deathTime < kZombieDeathTime);
+
+    settle(game, 0.6f);
+    CHECK_FALSE(game.zombies().at(target).dying);
+    CHECK(game.zombies().at(target).deathTime == Approx(0.0f).margin(1e-5f));
+}
