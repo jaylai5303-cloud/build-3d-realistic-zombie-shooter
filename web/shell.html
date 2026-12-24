@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en" data-boot="booting" data-input="keyboard">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#070b0f">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Checkpoint 14 — hold the ferry terminal until extraction.">
+  <title>Checkpoint 14</title>
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <div id="app" class="app" data-state="boot">
+    <canvas id="game-canvas" class="game-canvas" width="1280" height="720" tabindex="0"
+            aria-label="Checkpoint 14 game view"></canvas>
+    <div class="screen-frame" aria-hidden="true"></div>
+
+    <section id="boot-screen" class="boot-screen" aria-labelledby="boot-title">
+      <div class="boot-frame">
+        <p class="eyebrow">
+          <span class="signal-dot" aria-hidden="true"></span>
+          Ferry terminal 14 <span class="sep">/</span> 02:14 <span class="sep">/</span> Heavy rain
+        </p>
+        <h1 class="wordmark" id="boot-title">Checkpoint <span class="wordmark-number">14</span></h1>
+        <p class="tagline">Hold the last gate before extraction.</p>
+
+        <div class="boot-progress" id="boot-progress-wrap">
+          <div class="progress-track" id="boot-progressbar" role="progressbar"
+               aria-label="Loading Checkpoint 14" aria-valuemin="0" aria-valuemax="100" aria-valuenow="4">
+            <div class="progress-fill" id="boot-progress-fill"></div>
+          </div>
+          <div class="progress-meta">
+            <span id="boot-status" role="status" aria-live="polite">Preparing the checkpoint</span>
+            <span id="boot-percent" class="numeric">4%</span>
+          </div>
+        </div>
+
+        <div class="boot-error" id="boot-error" role="alert" hidden>
+          <p class="boot-error-title" id="boot-error-title"></p>
+          <p class="boot-error-message" id="boot-error-message"></p>
+        </div>
+
+        <div class="boot-actions" id="boot-error-actions" hidden>
+          <button class="btn btn-primary" id="retry-button" type="button">Retry</button>
+          <button class="btn btn-quiet" id="diagnostics-toggle" type="button"
+                  aria-expanded="false" aria-controls="diagnostics">Details</button>
+        </div>
+
+        <details class="diagnostics" id="diagnostics" hidden>
+          <summary>Technical details</summary>
+          <pre id="diagnostics-text"></pre>
+        </details>
+      </div>
+      <p class="boot-foot">
+        WebGL2 <span class="sep">/</span> Keyboard + mouse <span class="sep">/</span> Gamepad <span class="sep">/</span> Touch
+      </p>
+    </section>
+
+    <section id="focus-pause" class="overlay" aria-labelledby="focus-pause-title" hidden>
+      <div class="overlay-panel" role="dialog" aria-modal="true" aria-labelledby="focus-pause-title">
+        <p class="eyebrow">Signal lost</p>
+        <h2 id="focus-pause-title">Paused</h2>
+        <p class="overlay-copy" id="focus-pause-copy">Controls were released. The horde is still out there.</p>
+        <div class="overlay-actions">
+          <button class="btn btn-primary" id="resume-button" type="button">Resume</button>
+          <button class="btn btn-quiet" id="restart-button" type="button">Restart run</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="rotate-notice" class="rotate-notice" aria-label="Rotate your phone">
+      <div class="rotate-glyph" aria-hidden="true"></div>
+      <p class="eyebrow">Landscape required</p>
+      <h2>Turn your phone sideways</h2>
+      <p>Checkpoint 14 is played in landscape so the flashlight and touch controls have room.</p>
+    </section>
+
+    <div id="touch-controls" class="touch-controls" hidden aria-label="Touch controls">
+      <div class="stick-zone" id="move-zone" role="application" aria-label="Move joystick">
+        <div class="stick-base" aria-hidden="true">
+          <div class="stick-knob" id="move-knob"></div>
+        </div>
+      </div>
+
+      <div class="look-zone" id="look-zone" role="application" aria-label="Drag to look"></div>
+
+      <div class="touch-buttons">
+        <button class="touch-btn touch-btn-small" type="button" data-action="aim" aria-label="Aim down sights">Aim</button>
+        <button class="touch-btn touch-btn-small" type="button" data-action="reload" aria-label="Reload">Reload</button>
+        <button class="touch-btn touch-btn-small" type="button" data-action="swap" aria-label="Swap weapon">Swap</button>
+        <button class="touch-btn touch-btn-fire" type="button" data-action="fire" aria-label="Fire">Fire</button>
+      </div>
+    </div>
+
+    <!-- Emscripten injects the generated engine script tag into #engine-template. -->
+    <template id="engine-template">{{{ SCRIPT }}}</template>
+    <div id="engine-slot" class="engine-slot" aria-hidden="true"></div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var DPR_CAP_DESKTOP = 2;
+      var DPR_CAP_COARSE = 1.5;
+      var BOOT_TIMEOUT_MS = 45000;
+      var probeDelayMs = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 260;
+
+      var $ = function (id) { return document.getElementById(id); };
+      var root = document.documentElement;
+      var app = $("app");
+      var canvas = $("game-canvas");
+      var bootScreen = $("boot-screen");
+      var bootProgressWrap = $("boot-progress-wrap");
+      var progressBar = $("boot-progressbar");
+      var progressFill = $("boot-progress-fill");
+      var progressPercent = $("boot-percent");
+      var statusText = $("boot-status");
+      var bootError = $("boot-error");
+      var bootErrorTitle = $("boot-error-title");
+      var bootErrorMessage = $("boot-error-message");
+      var bootErrorActions = $("boot-error-actions");
+      var retryButton = $("retry-button");
+      var diagnosticsToggle = $("diagnostics-toggle");
+      var diagnostics = $("diagnostics");
+      var diagnosticsText = $("diagnostics-text");
+      var focusPause = $("focus-pause");
+      var focusPauseCopy = $("focus-pause-copy");
+      var resumeButton = $("resume-button");
+      var restartButton = $("restart-button");
+      var touchControls = $("touch-controls");
+      var moveZone = $("move-zone");
+      var moveKnob = $("move-knob");
+      var lookZone = $("look-zone");
+
+      var coarseQuery = window.matchMedia("(pointer: coarse)");
+      var reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      var portraitQuery = window.matchMedia("(orientation: portrait)");
+      var isCoarse = coarseQuery.matches || (("ontouchstart" in window) && navigator.maxTouchPoints > 0);
+      var dprCap = isCoarse ? DPR_CAP_COARSE : DPR_CAP_DESKTOP;
+      var bootTimer = null;
+      var progressValue = 4;
+      var dependencyTotal = 0;
+      var resizeQueued = false;
+      var movePointerId = null;
+      var lookPointerId = null;
+      var lastLookX = 0;
+      var lastLookY = 0;
+
+      var state = {
+        phase: "booting",
+        hasEngine: false,
+        pausedBy: null,
+        touch: {
+          moveX: 0,
+          moveY: 0,
+          lookDX: 0,
+          lookDY: 0,
+          fire: false,
+          aim: false,
+          actions: { reload: 0, swap: 0 }
+        }
+      };
+
+      function clamp(value, low, high) {
+        return Math.min(high, Math.max(low, value));
+      }
+
+      function releasePointerLock() {
+        if (document.pointerLockElement && document.exitPointerLock) {
+          try { document.exitPointerLock(); } catch (error) { /* no-op */ }
+        }
+      }
+
+      function callEngine(name, args) {
+        if (!state.hasEngine && name !== "cp14_focus_lost") { return; }
+        if (window.Module && typeof window.Module.ccall === "function" && window.Module["_" + name]) {
+          try { window.Module.ccall(name, null, [], args || []); } catch (error) { /* old builds */ }
+        }
+      }
+
+      function setProgress(value, message) {
+        progressValue = clamp(Math.round(value), 0, 100);
+        progressFill.style.width = progressValue + "%";
+        progressBar.setAttribute("aria-valuenow", String(progressValue));
+        progressPercent.textContent = progressValue + "%";
+        if (message) { statusText.textContent = message; }
+      }
+
+      function setPhase(phase) {
+        state.phase = phase;
+        app.dataset.state = phase;
+        root.dataset.boot = phase;
+      }
+
+      function hideBootScreen(immediate) {
+        bootScreen.classList.add("is-leaving");
+        var finish = function () {
+          bootScreen.hidden = true;
+          bootScreen.classList.remove("is-leaving");
+        };
+        if (immediate || reducedMotionQuery.matches) {
+          finish();
+        } else {
+          window.setTimeout(finish, 240);
+        }
+      }
+
+      function showFailure(title, message, details) {
+        if (state.phase === "failed") { return; }
+        window.clearTimeout(bootTimer);
+        setPhase("failed");
+        releasePointerLock();
+        bootScreen.hidden = false;
+        bootScreen.classList.remove("is-leaving");
+        bootScreen.classList.add("is-error");
+        bootProgressWrap.hidden = true;
+        bootError.hidden = false;
+        bootErrorTitle.textContent = title;
+        bootErrorMessage.textContent = message;
+        bootErrorActions.hidden = false;
+        diagnosticsToggle.setAttribute("aria-expanded", "false");
+        diagnostics.hidden = true;
+        diagnostics.open = false;
+        diagnosticsText.textContent = details || "No additional diagnostics were reported.";
+        touchControls.hidden = true;
+        focusPause.hidden = true;
+        setProgress(0, "Checkpoint unavailable");
+        try { retryButton.focus({ preventScroll: true }); } catch (error) { retryButton.focus(); }
+      }
+
+      function handleRuntimeReady() {
+        window.clearTimeout(bootTimer);
+        if (state.phase === "failed") { return; }
+        state.hasEngine = true;
+        setProgress(100, "Checkpoint open");
+        setPhase("playing");
+        app.dataset.ready = "true";
+        root.dataset.ready = "true";
+        hideBootScreen(false);
+        updateTouchVisibility();
+        try { canvas.focus({ preventScroll: true }); } catch (error) { canvas.focus(); }
+        document.dispatchEvent(new CustomEvent("checkpoint14:ready"));
+      }
+
+      function pauseForFocus(reason) {
+        if (state.phase !== "playing" || !state.hasEngine) { return; }
+        state.pausedBy = reason;
+        setPhase("paused");
+        focusPauseCopy.textContent = reason === "pointer-lock"
+          ? "The mouse was released. The horde is still out there."
+          : "The window lost focus. The horde is still out there.";
+        focusPause.hidden = false;
+        touchControls.hidden = true;
+        releasePointerLock();
+        callEngine("cp14_focus_lost");
+        document.dispatchEvent(new CustomEvent("checkpoint14:focus-lost", { detail: { reason: reason } }));
+        try { resumeButton.focus({ preventScroll: true }); } catch (error) { resumeButton.focus(); }
+      }
+
+      function resumeFromPause() {
+        if (state.phase !== "paused") { return; }
+        var reason = state.pausedBy;
+        state.pausedBy = null;
+        focusPause.hidden = true;
+        setPhase("playing");
+        updateTouchVisibility();
+        document.dispatchEvent(new CustomEvent("checkpoint14:resume", { detail: { reason: reason } }));
+        if (!isCoarse && canvas.requestPointerLock) {
+          try {
+            var request = canvas.requestPointerLock();
+            if (request && typeof request.catch === "function") { request.catch(function () {}); }
+          } catch (error) { /* pointer lock is optional */ }
+        }
+        try { canvas.focus({ preventScroll: true }); } catch (error) { canvas.focus(); }
+      }
+
+      function resizeCanvas() {
+        resizeQueued = false;
+        var rect = canvas.getBoundingClientRect();
+        var dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+        var width = Math.max(1, Math.round(rect.width * dpr));
+        var height = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        root.style.setProperty("--cp-dpr", String(dpr));
+        document.dispatchEvent(new CustomEvent("checkpoint14:resize", {
+          detail: { width: width, height: height, dpr: dpr, cap: dprCap, coarse: isCoarse }
+        }));
+      }
+
+      function queueResize() {
+        if (resizeQueued) { return; }
+        resizeQueued = true;
+        window.requestAnimationFrame(resizeCanvas);
+      }
+
+      function updateTouchVisibility() {
+        touchControls.hidden = !(isCoarse && state.phase === "playing" && focusPause.hidden);
+        root.dataset.input = isCoarse ? "touch" : "keyboard";
+        if (!portraitQuery.matches && window.Module && window.Module._cp14_resize) {
+          callEngine("cp14_resize", [canvas.width, canvas.height]);
+        }
+      }
+
+      function resetMoveStick() {
+        movePointerId = null;
+        state.touch.moveX = 0;
+        state.touch.moveY = 0;
+        moveKnob.style.transform = "translate(-50%, -50%)";
+        moveZone.classList.remove("is-active");
+      }
+
+      function updateMoveStick(event) {
+        var rect = moveZone.getBoundingClientRect();
+        var radius = Math.min(rect.width, rect.height) * 0.34;
+        var cx = rect.left + rect.width / 2;
+        var cy = rect.top + rect.height / 2;
+        var dx = (event.clientX - cx) / radius;
+        var dy = (event.clientY - cy) / radius;
+        var length = Math.hypot(dx, dy);
+        if (length > 1) { dx /= length; dy /= length; }
+        state.touch.moveX = Math.abs(dx) < 0.08 ? 0 : Number(dx.toFixed(3));
+        state.touch.moveY = Math.abs(dy) < 0.08 ? 0 : Number(dy.toFixed(3));
+        var travel = Math.min(rect.width, rect.height) * 0.26;
+        moveKnob.style.transform = "translate(-50%, -50%) translate(" +
+          (dx * travel).toFixed(1) + "px, " + (dy * travel).toFixed(1) + "px)";
+      }
+
+      function pressTouchAction(name) {
+        if (!name) { return; }
+        if (name === "fire") {
+          state.touch.fire = true;
+          return;
+        }
+        if (name === "aim") {
+          state.touch.aim = true;
+          return;
+        }
+        if (Object.prototype.hasOwnProperty.call(state.touch.actions, name)) {
+          state.touch.actions[name] += 1;
+          document.dispatchEvent(new CustomEvent("checkpoint14:action", { detail: { action: name } }));
+        }
+      }
+
+      function releaseTouchAction(name) {
+        if (name === "fire") { state.touch.fire = false; }
+        if (name === "aim") { state.touch.aim = false; }
+      }
+
+      function setTouchActionVisual(button, pressed) {
+        button.classList.toggle("is-pressed", pressed);
+        button.setAttribute("aria-pressed", pressed ? "true" : "false");
+      }
+
+      function bindTouchControls() {
+        moveZone.addEventListener("pointerdown", function (event) {
+          if (movePointerId !== null) { return; }
+          event.preventDefault();
+          movePointerId = event.pointerId;
+          moveZone.classList.add("is-active");
+          try { moveZone.setPointerCapture(event.pointerId); } catch (error) { /* no-op */ }
+          updateMoveStick(event);
+        });
+        moveZone.addEventListener("pointermove", function (event) {
+          if (event.pointerId !== movePointerId) { return; }
+          event.preventDefault();
+          updateMoveStick(event);
+        });
+        ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (type) {
+          moveZone.addEventListener(type, function (event) {
+            if (event.pointerId === movePointerId) { resetMoveStick(); }
+          });
+        });
+
+        lookZone.addEventListener("pointerdown", function (event) {
+          if (lookPointerId !== null) { return; }
+          event.preventDefault();
+          lookPointerId = event.pointerId;
+          lastLookX = event.clientX;
+          lastLookY = event.clientY;
+          lookZone.classList.add("is-active");
+          try { lookZone.setPointerCapture(event.pointerId); } catch (error) { /* no-op */ }
+        });
+        lookZone.addEventListener("pointermove", function (event) {
+          if (event.pointerId !== lookPointerId) { return; }
+          event.preventDefault();
+          state.touch.lookDX = clamp(state.touch.lookDX + (event.clientX - lastLookX), -180, 180);
+          state.touch.lookDY = clamp(state.touch.lookDY + (event.clientY - lastLookY), -180, 180);
+          lastLookX = event.clientX;
+          lastLookY = event.clientY;
+        });
+        ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (type) {
+          lookZone.addEventListener(type, function (event) {
+            if (event.pointerId === lookPointerId) {
+              lookPointerId = null;
+              lookZone.classList.remove("is-active");
+            }
+          });
+        });
+
+        Array.prototype.forEach.call(touchControls.querySelectorAll(".touch-btn"), function (button) {
+          var action = button.getAttribute("data-action");
+          button.setAttribute("aria-pressed", "false");
+          button.addEventListener("pointerdown", function (event) {
+            event.preventDefault();
+            button.setPointerCapture(event.pointerId);
+            pressTouchAction(action);
+            if (action === "fire" || action === "aim") { setTouchActionVisual(button, true); }
+          });
+          ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (type) {
+            button.addEventListener(type, function () {
+              releaseTouchAction(action);
+              if (action === "fire" || action === "aim") { setTouchActionVisual(button, false); }
+            });
+          });
+          button.addEventListener("contextmenu", function (event) { event.preventDefault(); });
+        });
+      }
+
+      function consumeLook() {
+        var result = { dx: state.touch.lookDX, dy: state.touch.lookDY };
+        state.touch.lookDX = 0;
+        state.touch.lookDY = 0;
+        return result;
+      }
+
+      function consumeAction(name) {
+        if (!Object.prototype.hasOwnProperty.call(state.touch.actions, name)) { return 0; }
+        var count = state.touch.actions[name];
+        state.touch.actions[name] = 0;
+        return count;
+      }
+
+      window.Checkpoint14Shell = {
+        version: 1,
+        get phase() { return state.phase; },
+        get dprCap() { return dprCap; },
+        get coarsePointer() { return isCoarse; },
+        get touch() {
+          return {
+            moveX: state.touch.moveX,
+            moveY: state.touch.moveY,
+            fire: state.touch.fire,
+            aim: state.touch.aim
+          };
+        },
+        consumeLook: consumeLook,
+        consumeAction: consumeAction,
+        requestPause: function (reason) { pauseForFocus(reason || "external"); },
+        resume: resumeFromPause
+      };
+
+      function startEngine(template) {
+        var fragment = document.importNode(template.content, true);
+        var script = fragment.querySelector("script");
+        if (!script) {
+          showFailure(
+            "Web build not found",
+            "No engine script was packaged with this shell. Build the Emscripten target, then open dist/web/index.html.",
+            "No engine script tag was found inside #engine-template after template expansion."
+          );
+          return;
+        }
+
+        var Module = window.Module = window.Module || {};
+        Module.canvas = canvas;
+        Module.locateFile = function (path, prefix) { return prefix + path; };
+        Module.setStatus = function (text) {
+          if (!text) { return; }
+          var lower = String(text).toLowerCase();
+          var next = progressValue;
+          if (lower.indexOf("download") !== -1) { next = Math.max(progressValue, 52); }
+          else if (lower.indexOf("preparing") !== -1) { next = Math.max(progressValue, 68); }
+          else if (lower.indexOf("running") !== -1) { next = Math.max(progressValue, 78); }
+          setProgress(next, String(text).replace(/[()]/g, "").slice(0, 80));
+        };
+        Module.monitorRunDependencies = function (left) {
+          dependencyTotal = Math.max(dependencyTotal, left);
+          if (left > 0) {
+            var done = dependencyTotal > 0 ? (dependencyTotal - left) / dependencyTotal : 0;
+            setProgress(35 + done * 52, left === 1 ? "Fetching final asset" : "Loading game data");
+          } else {
+            setProgress(Math.max(progressValue, 90), "Starting engine");
+          }
+        };
+        Module.onRuntimeInitialized = handleRuntimeReady;
+        Module.onAbort = function (what) {
+          showFailure(
+            "The game engine stopped",
+            "The engine aborted while starting. Retry, and if it happens again share the technical details.",
+            typeof what === "string" ? what : "Emscripten reported an abort during startup."
+          );
+        };
+        Module.printErr = function (line) { console.error("[Checkpoint14] " + line); };
+
+        script.addEventListener("error", function () {
+          showFailure(
+            "Could not load the game engine",
+            "The engine script failed to download. Check the packaged files, then retry.",
+            "Script load error for " + (script.getAttribute("src") || "the injected engine script") + "."
+          );
+        });
+        script.addEventListener("load", function () {
+          setProgress(Math.max(progressValue, 48), "Engine loaded");
+        });
+
+        setProgress(32, "Starting engine");
+        $("engine-slot").appendChild(fragment);
+        bootTimer = window.setTimeout(function () {
+          if (!state.hasEngine && state.phase !== "failed") {
+            showFailure(
+              "The engine took too long to start",
+              "The WebAssembly bundle did not finish starting. Retry on a stable connection.",
+              "No onRuntimeInitialized callback after " + Math.round(BOOT_TIMEOUT_MS / 1000) + " seconds."
+            );
+          }
+        }, BOOT_TIMEOUT_MS);
+      }
+
+      function boot() {
+        root.dataset.reducedMotion = reducedMotionQuery.matches ? "true" : "false";
+        root.dataset.input = isCoarse ? "touch" : "keyboard";
+        resizeCanvas();
+        updateTouchVisibility();
+        setProgress(8, "Checking graphics support");
+
+        window.requestAnimationFrame(function () {
+          var gl = null;
+          try {
+            gl = canvas.getContext("webgl2", {
+              alpha: false,
+              antialias: true,
+              depth: true,
+              stencil: false,
+              powerPreference: "high-performance"
+            });
+          } catch (error) {
+            gl = null;
+          }
+          if (!gl) {
+            showFailure(
+              "WebGL2 is required",
+              "This browser or device could not open a WebGL2 context. Update the browser, enable hardware acceleration, or try another device.",
+              "canvas.getContext('webgl2') returned null."
+            );
+            return;
+          }
+          if (typeof WebAssembly !== "object") {
+            showFailure(
+              "WebAssembly is required",
+              "This browser is too old to run the game. Update it and retry.",
+              "window.WebAssembly is unavailable."
+            );
+            return;
+          }
+          setProgress(22, "Checking build files");
+          var template = $("engine-template");
+          if (!template || !(template.content || template).querySelector("script")) {
+            window.setTimeout(function () {
+              showFailure(
+                "Web build not found",
+                "This is the shell only. Build the Emscripten target, then open dist/web/index.html.",
+                "No engine script was found in #engine-template. This is the unexpanded source shell."
+              );
+            }, probeDelayMs);
+            return;
+          }
+          startEngine(template);
+        });
+      }
+
+      retryButton.addEventListener("click", function () { window.location.reload(); });
+      diagnosticsToggle.addEventListener("click", function () {
+        var open = diagnostics.hidden;
+        diagnostics.hidden = !open;
+        diagnostics.open = open;
+        diagnosticsToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      resumeButton.addEventListener("click", resumeFromPause);
+      restartButton.addEventListener("click", function () {
+        if (state.hasEngine) {
+          focusPause.hidden = true;
+          setPhase("playing");
+          updateTouchVisibility();
+          document.dispatchEvent(new CustomEvent("checkpoint14:restart"));
+          callEngine("cp14_restart");
+          try { canvas.focus({ preventScroll: true }); } catch (error) { canvas.focus(); }
+        } else {
+          window.location.reload();
+        }
+      });
+
+      canvas.addEventListener("click", function () {
+        if (state.phase !== "playing" || isCoarse || document.pointerLockElement) { return; }
+        if (canvas.requestPointerLock) {
+          try {
+            var request = canvas.requestPointerLock();
+            if (request && typeof request.catch === "function") { request.catch(function () {}); }
+          } catch (error) { /* optional */ }
+        }
+      });
+
+      document.addEventListener("pointerlockchange", function () {
+        if (!document.pointerLockElement && state.phase === "playing" && !isCoarse) {
+          pauseForFocus("pointer-lock");
+        }
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) { pauseForFocus("visibility"); }
+      });
+      window.addEventListener("blur", function () { pauseForFocus("window-blur"); });
+      window.addEventListener("resize", queueResize, { passive: true });
+      window.addEventListener("orientationchange", function () {
+        window.setTimeout(function () { queueResize(); updateTouchVisibility(); }, 80);
+      });
+      document.addEventListener("contextmenu", function (event) {
+        if (isCoarse) { event.preventDefault(); }
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && state.phase === "playing" && isCoarse) {
+          pauseForFocus("escape");
+        }
+      });
+
+      if (typeof ResizeObserver === "function") {
+        new ResizeObserver(queueResize).observe(canvas);
+      }
+      if (window.matchMedia) {
+        var coarseListener = function (event) {
+          isCoarse = event.matches;
+          dprCap = isCoarse ? DPR_CAP_COARSE : DPR_CAP_DESKTOP;
+          resizeCanvas();
+          updateTouchVisibility();
+        };
+        var reducedListener = function (event) {
+          root.dataset.reducedMotion = event.matches ? "true" : "false";
+        };
+        var orientationListener = function () { queueResize(); updateTouchVisibility(); };
+        if (coarseQuery.addEventListener) {
+          coarseQuery.addEventListener("change", coarseListener);
+          reducedMotionQuery.addEventListener("change", reducedListener);
+          portraitQuery.addEventListener("change", orientationListener);
+        } else if (coarseQuery.addListener) {
+          coarseQuery.addListener(coarseListener);
+          reducedMotionQuery.addListener(reducedListener);
+          portraitQuery.addListener(orientationListener);
+        }
+      }
+
+      bindTouchControls();
+      boot();
+    })();
+  </script>
+</body>
+</html>
